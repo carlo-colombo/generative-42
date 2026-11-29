@@ -62,6 +62,33 @@ export function translateShape(shape: AreaShape, dx: number, dy: number): AreaSh
   return { ...shape, points: shape.points.map((point) => ({ x: point.x + dx, y: point.y + dy })) }
 }
 
+export function centerShape(shape: AreaShape): AreaShape {
+  let cx: number
+  let cy: number
+  if (shape.kind === 'rect') {
+    cx = shape.x + shape.w / 2
+    cy = shape.y + shape.h / 2
+  } else if (shape.kind === 'ellipse') {
+    cx = shape.cx
+    cy = shape.cy
+  } else {
+    if (shape.points.length === 0) return shape
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const point of shape.points) {
+      minX = Math.min(minX, point.x)
+      minY = Math.min(minY, point.y)
+      maxX = Math.max(maxX, point.x)
+      maxY = Math.max(maxY, point.y)
+    }
+    cx = (minX + maxX) / 2
+    cy = (minY + maxY) / 2
+  }
+  return translateShape(shape, 0.5 - cx, 0.5 - cy)
+}
+
 export function copyShape(shape: AreaShape): AreaShape {
   if (shape.kind === 'path') return { ...shape, points: shape.points.map((point) => ({ ...point })) }
   return { ...shape }

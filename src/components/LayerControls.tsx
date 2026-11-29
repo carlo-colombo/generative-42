@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { DEFAULT_FONT, FONTS } from '../fonts'
 import { EFFECTS, EFFECT_LIST, type EffectControl } from '../effects'
 import {
+  centerShape,
   setEffect,
   updateEffectLayer,
   updateEffectParams,
@@ -127,6 +128,7 @@ function EffectInspector({ model, editor, layer }: { model: GenerationModel; edi
       </HelpPopover>
     </div>
     <p className="hint-text">{layer.shape.kind} · {layer.id}</p>
+    <button type="button" title="Centers polygons using their circumscribed bounding circle" onClick={() => update((current) => ({ ...current, shape: centerShape(current.shape) }))}>Center in image</button>
 
     <ControlField label="Effect">
       <select aria-label="Effect" value={layer.effect} onChange={(event) => setEffect(model, layer.id, event.currentTarget.value as EffectId)}>
