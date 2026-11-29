@@ -36,7 +36,7 @@ const MASK_PREVIEW_CACHE_BYTES = 64 * 1024 * 1024
 
 type Drag =
   | { kind: 'none' }
-  | { kind: 'shape'; tool: 'rect' | 'ellipse'; start: Px; current: Px; shift: boolean }
+  | { kind: 'shape'; tool: 'rect' | 'ellipse'; start: Px; current: Px }
   | { kind: 'freehand'; tool: 'lasso' | 'curve'; points: Px[] }
   | { kind: 'move'; id: string; start: Px; shape: AreaShape }
   | { kind: 'resize'; id: string; handle: Handle; shape: AreaShape }
@@ -611,34 +611,45 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     }
   }
 
+  function squareDragEnd(drag: Extract<Drag, { kind: 'shape' }>, size: Size): Px {
+    const dx = drag.current.x - drag.start.x
+    const dy = drag.current.y - drag.start.y
+    const directionX = dx < 0 ? -1 : 1
+    const directionY = dy < 0 ? -1 : 1
+    const side = Math.min(
+      Math.max(Math.abs(dx), Math.abs(dy)),
+      directionX > 0 ? size.width - drag.start.x : drag.start.x,
+      directionY > 0 ? size.height - drag.start.y : drag.start.y,
+    )
+    return { x: drag.start.x + directionX * side, y: drag.start.y + directionY * side }
+  }
+
   function rectFromDrag(drag: Extract<Drag, { kind: 'shape' }>, size: Size): AreaShape | null {
     const canvas = canvasRef.current
     const minDraw = MIN_DRAW_SIZE * (canvas ? uiScaleOf(canvas) : 1)
-    const left = Math.min(drag.start.x, drag.current.x)
-    const top = Math.min(drag.start.y, drag.current.y)
-    const width = Math.abs(drag.current.x - drag.start.x)
-    const height = Math.abs(drag.current.y - drag.start.y)
-    if (width < minDraw || height < minDraw) return null
+    const endPoint = squareDragEnd(drag, size)
+    const left = Math.min(drag.start.x, endPoint.x)
+    const top = Math.min(drag.start.y, endPoint.y)
+    const side = Math.abs(endPoint.x - drag.start.x)
+    if (side < minDraw) return null
     const start = toPt({ x: left, y: top }, size)
-    const end = toPt({ x: left + width, y: top + height }, size)
+    const end = toPt({ x: left + side, y: top + side }, size)
     return { kind: 'rect', x: start.x, y: start.y, w: end.x - start.x, h: end.y - start.y, rotation: 0 }
   }
 
   function ellipseFromDrag(drag: Extract<Drag, { kind: 'shape' }>, size: Size): AreaShape | null {
     const canvas = canvasRef.current
     const minDraw = MIN_DRAW_SIZE * (canvas ? uiScaleOf(canvas) : 1)
-    const width = Math.abs(drag.current.x - drag.start.x)
-    const height = Math.abs(drag.current.y - drag.start.y)
-    if (Math.max(width, height) < minDraw) return null
-    const radiusX = (drag.shift ? Math.max(width, height) : width) / 2
-    const radiusY = (drag.shift ? Math.max(width, height) : height) / 2
-    const center = toPt({ x: (drag.start.x + drag.current.x) / 2, y: (drag.start.y + drag.current.y) / 2 }, size)
+    const endPoint = squareDragEnd(drag, size)
+    const width = Math.abs(endPoint.x - drag.start.x)
+    if (width < minDraw) return null
+    const center = toPt({ x: (drag.start.x + endPoint.x) / 2, y: (drag.start.y + endPoint.y) / 2 }, size)
     return {
       kind: 'ellipse',
       cx: center.x,
       cy: center.y,
-      rx: Math.min(0.5, radiusX / size.width),
-      ry: Math.min(0.5, radiusY / size.height),
+      rx: width / (2 * size.width),
+      ry: width / (2 * size.height),
       rotation: 0,
     }
   }
@@ -711,6 +722,13 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
         const span = from - anchor.y
         scaleY = span === 0 ? 1 : (point.y - anchor.y) / span
       }
+      if (handle.ux !== 0 && handle.uy !== 0) {
+        const width = bounds.maxX - bounds.minX
+        const height = bounds.maxY - bounds.minY
+        const scale = width || height ? (scaleX * width * width + scaleY * height * height) / (width * width + height * height) : 1
+        scaleX = Math.max(0.02, scale)
+        scaleY = scaleX
+      }
       scaleX = Math.max(0.02, scaleX)
       scaleY = Math.max(0.02, scaleY)
       return {
@@ -730,13 +748,27 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     let nextW = halfW
     let nextH = halfH
 
-    if (handle.ux !== 0) {
+    if (handle.ux !== 0 && handle.uy !== 0) {
+      const anchorX = -handle.ux * halfW
+      const anchorY = -handle.uy * halfH
+      const edgeX = handle.ux === 1 ? Math.max(anchorX + minSize, local.x) : Math.min(anchorX - minSize, local.x)
+      const edgeY = handle.uy === 1 ? Math.max(anchorY + minSize, local.y) : Math.min(anchorY - minSize, local.y)
+      const ratio = halfW > 0 && halfH > 0 ? halfW / halfH : 1
+      nextH = Math.max(
+        minSize / 2,
+        minSize / (2 * ratio),
+        (Math.abs(edgeX - anchorX) * ratio + Math.abs(edgeY - anchorY)) / (2 * (ratio * ratio + 1)),
+      )
+      nextW = nextH * ratio
+      shift.x = anchorX + handle.ux * nextW
+      shift.y = anchorY + handle.uy * nextH
+    } else if (handle.ux !== 0) {
       const anchor = -handle.ux * halfW
       const clamped = handle.ux === 1 ? Math.max(anchor + minSize / 2, local.x) : Math.min(anchor - minSize / 2, local.x)
       nextW = Math.max(minSize / 2, Math.abs(clamped - anchor) / 2)
       shift.x = (clamped + anchor) / 2
     }
-    if (handle.uy !== 0) {
+    if (handle.uy !== 0 && handle.ux === 0) {
       const anchor = -handle.uy * halfH
       const clamped = handle.uy === 1 ? Math.max(anchor + minSize / 2, local.y) : Math.min(anchor - minSize / 2, local.y)
       nextH = Math.max(minSize / 2, Math.abs(clamped - anchor) / 2)
@@ -848,7 +880,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     canvas.setPointerCapture(event.pointerId)
     if (tool === 'rect' || tool === 'ellipse') {
-      dragRef.current = { kind: 'shape', tool, start: point, current: point, shift: event.shiftKey }
+      dragRef.current = { kind: 'shape', tool, start: point, current: point }
     } else {
       dragRef.current = { kind: 'freehand', tool, points: [point] }
     }
@@ -900,7 +932,6 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     if (drag.kind === 'shape') {
       drag.current = point
-      drag.shift = event.shiftKey
       scheduleDraw()
       return
     }
@@ -950,7 +981,6 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     if (drag.kind === 'shape') {
       drag.current = point
-      drag.shift = event.shiftKey
       const shape = drag.tool === 'rect' ? rectFromDrag(drag, size) : ellipseFromDrag(drag, size)
       if (shape) commitShape(shape)
     } else if (drag.kind === 'freehand') {
