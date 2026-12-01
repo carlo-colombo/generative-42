@@ -1,4 +1,4 @@
-import { addExifToPng } from './image-metadata'
+import { addExifToPng, addTextMetadataToPng } from './image-metadata'
 
 export type Surface = {
   canvas: HTMLCanvasElement
@@ -108,18 +108,18 @@ export function cropSurface(source: Surface, rect: { x: number; y: number; width
   return surface
 }
 
-export async function encodePng(canvas: HTMLCanvasElement, exif: Uint8Array | null = null): Promise<Blob> {
+export async function encodePng(canvas: HTMLCanvasElement, exif: Uint8Array | null = null, metadata: Record<string, string> = {}): Promise<Blob> {
   const png = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
       else reject(new Error('Could not encode the PNG'))
     }, 'image/png')
   })
-  return addExifToPng(png, exif, canvas.width, canvas.height)
+  return addTextMetadataToPng(await addExifToPng(png, exif, canvas.width, canvas.height), metadata)
 }
 
-export async function downloadImage(canvas: HTMLCanvasElement, filename: string, exif: Uint8Array | null = null): Promise<void> {
-  const output = await encodePng(canvas, exif)
+export async function downloadImage(canvas: HTMLCanvasElement, filename: string, exif: Uint8Array | null = null, metadata: Record<string, string> = {}): Promise<void> {
+  const output = await encodePng(canvas, exif, metadata)
   const url = URL.createObjectURL(output)
   const link = document.createElement('a')
   link.download = filename

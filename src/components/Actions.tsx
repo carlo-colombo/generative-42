@@ -28,6 +28,28 @@ function generationFileName(generation: Generation): string {
   return `gen-${generation.seed}-${imageName}.png`
 }
 
+function exportMetadata(generation: Generation): Record<string, string> {
+  const author = new URLSearchParams(window.location.search).get('author')?.trim() || 'Anonymous'
+  return {
+    Author: author,
+    Software: 'Generative42',
+    Description: JSON.stringify({
+      createdWith: 'Generative42',
+      seed: generation.seed,
+      effects: generation.layers.flatMap((layer, index) => layer.kind === 'effect' ? [{
+        index,
+        label: layer.label,
+        effect: layer.effect,
+        visible: layer.visible,
+        opacity: layer.opacity,
+        shape: layer.shape,
+        edge: layer.edge,
+        params: layer.params,
+      }] : []),
+    }),
+  }
+}
+
 export function Actions({ model }: { model: GenerationModel }) {
   const generation = model.draft.value
   const [copied, setCopied] = useState(false)
@@ -83,10 +105,10 @@ export function Actions({ model }: { model: GenerationModel }) {
     if (canvas && canvas.dataset.hasSource === 'true' && typeof navigator.canShare === 'function') {
       let blob: Blob | null = null
       try {
-        blob = await encodePng(canvas, await sourceExif(generation.image))
+        blob = await encodePng(canvas, await sourceExif(generation.image), exportMetadata(generation))
       } catch {
         try {
-          blob = await encodePng(canvas)
+          blob = await encodePng(canvas, null, exportMetadata(generation))
         } catch {
           blob = null
         }
@@ -132,7 +154,7 @@ export function Actions({ model }: { model: GenerationModel }) {
       metadataError = true
     }
     try {
-      await downloadImage(baseCanvas, generationFileName(generation), exif)
+      await downloadImage(baseCanvas, generationFileName(generation), exif, exportMetadata(generation))
       setDownloadStatus(metadataError
         ? 'Downloaded without source EXIF; metadata could not be read.'
         : exif ? 'Downloaded with source EXIF metadata.' : 'Downloaded; the source has no EXIF metadata.')

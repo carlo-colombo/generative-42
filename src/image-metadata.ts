@@ -162,6 +162,29 @@ function exifChunk(exif: Uint8Array, width: number, height: number): Uint8Array 
   return chunk
 }
 
+function insertBeforeImageData(png: Blob, chunk: Uint8Array): Promise<Blob> {
+  return png.arrayBuffer().then((buffer) => {
+    const bytes = new Uint8Array(buffer)
+    if (!startsWith(bytes, PNG_SIGNATURE)) return png
+    let offset = PNG_SIGNATURE.length
+    while (offset + 12 <= bytes.length) {
+      const length = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, false)
+      const end = offset + 12 + length
+      if (end > bytes.length) return png
+      const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8))
+      if (type === 'IDAT') {
+        const output = new Uint8Array(bytes.length + chunk.length)
+        output.set(bytes.subarray(0, offset))
+        output.set(chunk, offset)
+        output.set(bytes.subarray(offset), offset + chunk.length)
+        return new Blob([output.buffer], { type: 'image/png' })
+      }
+      offset = end
+    }
+    return png
+  })
+}
+
 export async function addExifToPng(png: Blob, exif: Uint8Array | null, width: number, height: number): Promise<Blob> {
   if (!exif?.length) return png
   const bytes = new Uint8Array(await png.arrayBuffer())
@@ -173,15 +196,36 @@ export async function addExifToPng(png: Blob, exif: Uint8Array | null, width: nu
     if (end > bytes.length) return png
     const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8))
     if (type === 'eXIf') return png
-    if (type === 'IDAT') {
-      const chunk = exifChunk(exif, width, height)
-      const output = new Uint8Array(bytes.length + chunk.length)
-      output.set(bytes.subarray(0, offset))
-      output.set(chunk, offset)
-      output.set(bytes.subarray(offset), offset + chunk.length)
-      return new Blob([output.buffer], { type: 'image/png' })
-    }
+    if (type === 'IDAT') return insertBeforeImageData(png, exifChunk(exif, width, height))
     offset = end
   }
   return png
+}
+
+function textChunk(keyword: string, value: string): Uint8Array {
+  const type = encoder.encode('iTXt')
+  const payload = new Uint8Array(encoder.encode(keyword).length + 5 + encoder.encode(value).length)
+  const keyBytes = encoder.encode(keyword)
+  payload.set(keyBytes)
+  payload[keyBytes.length] = 0
+  payload.set([0, 0, 0, 0], keyBytes.length + 1)
+  payload.set(encoder.encode(value), keyBytes.length + 5)
+  const crcInput = new Uint8Array(type.length + payload.length)
+  crcInput.set(type)
+  crcInput.set(payload, type.length)
+  const chunk = new Uint8Array(12 + payload.length)
+  const view = new DataView(chunk.buffer)
+  view.setUint32(0, payload.length, false)
+  chunk.set(type, 4)
+  chunk.set(payload, 8)
+  view.setUint32(8 + payload.length, crc32(crcInput), false)
+  return chunk
+}
+
+export async function addTextMetadataToPng(png: Blob, metadata: Record<string, string>): Promise<Blob> {
+  let result = png
+  for (const [keyword, value] of Object.entries(metadata)) {
+    result = await insertBeforeImageData(result, textChunk(keyword, value))
+  }
+  return result
 }
