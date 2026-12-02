@@ -4,12 +4,13 @@ import { MAX_LAYERS, type GenerationModel } from './generation-state'
 import { defaultParams, effectLabel } from './effects'
 import { LAYER_COLORS } from './types'
 import type { AreaShape, EffectId, EffectLayer, EffectParams, Generation, Layer, TextAlign, TextLayer, TextVAlign } from './types'
+import type { MagicMode } from './magic-lasso'
 
 // Shape clamping is shape math, so it lives with the masks in areas.ts and is
 // re-exported here for the editor call sites.
 export { clamp01, clampShape } from './areas'
 
-export type ShapeTool = 'select' | 'add-vertex' | 'rect' | 'ellipse' | 'polygon' | 'lasso' | 'curve'
+export type ShapeTool = 'select' | 'add-vertex' | 'rect' | 'ellipse' | 'polygon' | 'lasso' | 'magic-lasso' | 'curve'
 export type MobileTab = 'image' | 'layers'
 
 export const announcement = signal('')
@@ -41,6 +42,8 @@ export function createEditorModel() {
   return {
     selectedLayerId: signal<string | null>(null),
     tool: signal<ShapeTool>('select'),
+    magicMode: signal<MagicMode>('both'),
+    magicSensitivity: signal(45),
     maskPreview: signal(false),
     showMasks: signal(true),
     canvasSize: signal({ width: 0, height: 0 }),

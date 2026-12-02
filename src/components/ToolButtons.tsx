@@ -1,5 +1,6 @@
 import type { EditorModel, ShapeTool } from '../editor-state'
 import { MAX_LAYERS, type GenerationModel } from '../generation-state'
+import { ControlField } from './ControlField'
 
 type ToolDefinition = { id: ShapeTool; label: string; hint: string }
 
@@ -10,6 +11,7 @@ export const SHAPE_TOOLS: ToolDefinition[] = [
   { id: 'ellipse', label: 'Ellipse', hint: 'Drag to draw an ellipse layer · hold shift for a circle' },
   { id: 'polygon', label: 'Polygon', hint: 'Click to add points · Enter or double click closes · Backspace removes the last point · Esc cancels' },
   { id: 'lasso', label: 'Lasso', hint: 'Drag a freehand outline · simplified on release' },
+  { id: 'magic-lasso', label: 'Magic lasso', hint: 'Click the image to select a connected area by color, edges, or both' },
   { id: 'curve', label: 'Curve', hint: 'Drag an open stroke · then choose side A or B' },
 ]
 
@@ -38,5 +40,17 @@ export function StageToolbar({ editor, model }: { editor: EditorModel; model: Ge
   return <div className="stage-toolbar">
     <ToolButtons editor={editor} disabled={atCapacity} />
     <span className="toolbar-hint">{atCapacity ? `Limit of ${MAX_LAYERS} layers` : active?.hint}</span>
+    {editor.tool.value === 'magic-lasso' && <>
+      <ControlField label="Magic lasso basis">
+        <select aria-label="Magic lasso basis" value={editor.magicMode.value} onChange={(event) => { editor.magicMode.value = event.currentTarget.value as typeof editor.magicMode.value }}>
+          <option value="color">Color</option>
+          <option value="edge">Edges</option>
+          <option value="both">Color + edges</option>
+        </select>
+      </ControlField>
+      <ControlField label="Sensitivity" value={editor.magicSensitivity.value}>
+        <input aria-label="Magic lasso sensitivity" type="range" min="1" max="100" value={editor.magicSensitivity.value} onInput={(event) => { editor.magicSensitivity.value = Number(event.currentTarget.value) }} />
+      </ControlField>
+    </>}
   </div>
 }

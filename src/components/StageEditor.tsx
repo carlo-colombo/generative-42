@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { maskKey, shapePolygon } from '../areas'
 import { maskWeightWasm } from '../masks'
 import type { WasmKernels } from '../wasm'
+import { magicLasso } from '../magic-lasso'
 import type { EditorModel } from '../editor-state'
 import { addLayer, clamp01, clampShape, createEffectLayer, translateShape, updateEffectLayer } from '../editor-state'
 import { MAX_LAYERS, type GenerationModel } from '../generation-state'
@@ -757,6 +758,48 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     commitShape({ kind: 'path', closed: false, side, tension: 0, points: points.map((point) => toPt(point, size)) })
   }
 
+  function selectMagicArea(point: Px, size: Size) {
+    if (!baseCanvas) return
+    const area = contentArea()
+    // shortcut: sampling caps the long side at 1024 px; raise it if edge quality is too coarse.
+    const scale = Math.min(1, 1024 / Math.max(area.width, area.height))
+    const width = Math.max(1, Math.round(area.width * scale))
+    const height = Math.max(1, Math.round(area.height * scale))
+    const sample = document.createElement('canvas')
+    sample.width = width
+    sample.height = height
+    const context = sample.getContext('2d', { willReadFrequently: true })
+    if (!context) return
+    try {
+      context.drawImage(baseCanvas, area.x, area.y, area.width, area.height, 0, 0, width, height)
+      const image = context.getImageData(0, 0, width, height)
+      const contour = magicLasso(
+        image.data,
+        width,
+        height,
+        point.x / size.width * width,
+        point.y / size.height * height,
+        editor.magicMode.value,
+        editor.magicSensitivity.value,
+      )
+      if (!contour) return
+      const simplified = simplify(contour, 1.5)
+      if (simplified.length < 3) return
+      commitShape({
+        kind: 'path',
+        closed: true,
+        side: 'a',
+        tension: 0,
+        points: simplified.map((samplePoint) => ({
+          x: clamp01(samplePoint.x / width),
+          y: clamp01(samplePoint.y / height),
+        })),
+      })
+    } catch (error) {
+      console.error('Magic lasso could not read the artwork', error)
+    }
+  }
+
   function moveShape(start: AreaShape, from: Px, to: Px, size: Size): AreaShape {
     const bounds = shapeBounds(start, size)
     const dx = Math.max(-bounds.minX, Math.min(size.width - bounds.maxX, to.x - from.x))
@@ -944,6 +987,12 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     if (tool === 'select') {
       canvas.setPointerCapture(event.pointerId)
       startSelectDrag(point, size, event.altKey, scale)
+      scheduleDraw()
+      return
+    }
+
+    if (tool === 'magic-lasso') {
+      selectMagicArea(point, size)
       scheduleDraw()
       return
     }
