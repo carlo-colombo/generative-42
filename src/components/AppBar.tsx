@@ -37,14 +37,15 @@ export function AppBar() {
       <details className="app-menu-group" open={menuOpen || undefined}>
         <summary>File</summary>
         <div className="app-menu-items">
-          <label className="app-menu-format">
-            <span>Share format</span>
-            <select aria-label="Share format" value={exportAsJpeg.value ? 'jpg' : 'png'} onChange={(event) => { exportAsJpeg.value = event.currentTarget.value === 'jpg' }}>
-              <option value="png">PNG</option>
-              <option value="jpg">JPG</option>
-            </select>
-          </label>
-          <button type="button" onClick={() => runAction('share-generation', 'copy-generation-link')}>Share…</button>
+          <div className="app-menu-share-row">
+            <button type="button" onClick={() => runAction('share-generation', 'copy-generation-link')}>Share…</button>
+            <label className="app-menu-share-format">as
+              <select aria-label="Share as" value={exportAsJpeg.value ? 'jpg' : 'png'} onChange={(event) => { exportAsJpeg.value = event.currentTarget.value === 'jpg' }}>
+                <option value="png">PNG</option>
+                <option value="jpg">JPG</option>
+              </select>
+            </label>
+          </div>
           <button type="button" onClick={() => runAction('copy-generation-link')}>Copy link</button>
           <button type="button" onClick={() => runAction('download-artwork')}>Download artwork</button>
           <button type="button" onClick={() => runAction('export-image-archive')}>Export uploaded images…</button>

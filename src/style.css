@@ -185,17 +185,26 @@ body {
   background: #2a2a2a;
 }
 
-.app-menu-format {
+.app-menu-share-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px;
+  gap: 8px;
+}
+
+.app-menu-share-row > button {
+  flex: 1;
+  width: auto;
+}
+
+.app-menu-share-format {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 11px;
 }
 
-.app-menu-format select {
+.app-menu-share-format select {
   min-width: 84px;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -1968,7 +1977,11 @@ body.is-dragging .drop-overlay {
 }
 
 @media (pointer: coarse) {
-  .app-menu-format select {
+  .app-menu-share-row > button {
+    min-height: 44px;
+  }
+
+  .app-menu-share-format select {
     min-height: 44px;
   }
 
