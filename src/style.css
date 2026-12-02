@@ -112,6 +112,7 @@ body {
 
 .app-menu-toggle {
   display: none;
+  position: relative;
 }
 
 .app-menu-nav {
@@ -182,6 +183,26 @@ body {
 
 .app-menu-items button:hover {
   background: #2a2a2a;
+}
+
+.app-menu-format {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.app-menu-format select {
+  min-width: 84px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
 }
 
 .app-menu-group > .offline-section {
@@ -1812,6 +1833,18 @@ body.is-dragging .drop-overlay {
     cursor: pointer;
   }
 
+  .app-menu-update-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--control-bg);
+    border-radius: 50%;
+    background: #62d66f;
+    box-shadow: 0 0 0 1px #62d66f;
+  }
+
   .app-menu-nav {
     display: none;
     position: absolute;
@@ -1935,6 +1968,10 @@ body.is-dragging .drop-overlay {
 }
 
 @media (pointer: coarse) {
+  .app-menu-format select {
+    min-height: 44px;
+  }
+
   .panel .layer-row .icon-button {
     width: 44px;
     height: 44px;

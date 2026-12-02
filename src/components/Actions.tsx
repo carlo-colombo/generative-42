@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { shareLink, type GenerationModel } from '../generation-state'
+import { exportAsJpeg } from '../export-format'
 import type { Generation } from '../types'
 import { downloadImage, downloadJpeg, encodeJpeg, encodePng } from '../surface'
 import { imageLabel, sourceExif } from '../uploads'
@@ -56,7 +57,7 @@ export function Actions({ model }: { model: GenerationModel }) {
   const [localOnly, setLocalOnly] = useState(false)
   const [message, setMessage] = useState('')
   const [downloading, setDownloading] = useState(false)
-  const [exportJpeg, setExportJpeg] = useState(false)
+  const exportJpeg = exportAsJpeg.value
   const [downloadStatus, setDownloadStatus] = useState('')
   const copyTimer = useRef<number | undefined>(undefined)
   const canShare = typeof navigator.share === 'function'
@@ -203,7 +204,7 @@ export function Actions({ model }: { model: GenerationModel }) {
       <button type="button" onClick={model.requestPreview} disabled={model.livePreview.value}>Preview</button>
     </div>
     <label className="checkbox-field">
-      <input type="checkbox" checked={exportJpeg} onChange={(event) => setExportJpeg(event.currentTarget.checked)} />
+      <input type="checkbox" checked={exportJpeg} onChange={(event) => { exportAsJpeg.value = event.currentTarget.checked }} />
       Export as JPEG (95%)
     </label>
     <div className="action-row">

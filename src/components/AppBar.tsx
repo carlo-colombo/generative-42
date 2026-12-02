@@ -1,4 +1,6 @@
 import { useRef, useState } from 'preact/hooks'
+import { exportAsJpeg } from '../export-format'
+import { updateStatus } from '../pwa/update-state'
 import { UpdatePanel } from './UpdatePanel'
 
 function runAction(id: string, fallbackId?: string) {
@@ -8,6 +10,7 @@ function runAction(id: string, fallbackId?: string) {
 export function AppBar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggle = useRef<HTMLButtonElement>(null)
+  const updateAvailable = updateStatus.value === 'ready'
 
   return <header className="app-bar">
     <span className="app-bar-title">Generative 42</span>
@@ -15,12 +18,12 @@ export function AppBar() {
       type="button"
       className="app-menu-toggle"
       ref={menuToggle}
-      aria-label="Application menu"
+      aria-label={updateAvailable ? 'Application menu, update available' : 'Application menu'}
       aria-expanded={menuOpen}
       aria-controls="app-menu-nav"
       onClick={() => setMenuOpen(!menuOpen)}
       onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false) }}
-    >☰</button>
+    >☰{updateAvailable && <span className="app-menu-update-dot" aria-hidden="true" />}</button>
     <nav
       id="app-menu-nav"
       className={menuOpen ? 'app-menu-nav is-open' : 'app-menu-nav'}
@@ -34,6 +37,13 @@ export function AppBar() {
       <details className="app-menu-group" open={menuOpen || undefined}>
         <summary>File</summary>
         <div className="app-menu-items">
+          <label className="app-menu-format">
+            <span>Share format</span>
+            <select aria-label="Share format" value={exportAsJpeg.value ? 'jpg' : 'png'} onChange={(event) => { exportAsJpeg.value = event.currentTarget.value === 'jpg' }}>
+              <option value="png">PNG</option>
+              <option value="jpg">JPG</option>
+            </select>
+          </label>
           <button type="button" onClick={() => runAction('share-generation', 'copy-generation-link')}>Share…</button>
           <button type="button" onClick={() => runAction('copy-generation-link')}>Copy link</button>
           <button type="button" onClick={() => runAction('download-artwork')}>Download artwork</button>

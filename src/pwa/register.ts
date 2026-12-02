@@ -18,12 +18,14 @@ const ROLLBACK_TIMEOUT_MS = 15000
 const ROLLBACK_ACK_MS = 2000
 const STATE_REPLY_MS = 1000
 const ACCEPT_FALLBACK_MS = 6000
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000
 
 let registration: ServiceWorkerRegistration | null = null
 let rollbackTimer = 0
 let accepting = false
 let rollingBack = false
 let reloaded = false
+let checkingForUpdates = false
 
 function serviceWorkerMode(): 'on' | 'off' {
   const flag = new URLSearchParams(location.search).get('sw')
@@ -193,7 +195,8 @@ export async function rollbackToPrevious(): Promise<void> {
 }
 
 export async function checkForUpdates(): Promise<void> {
-  if (!registration) return
+  if (!registration || checkingForUpdates) return
+  checkingForUpdates = true
   updateStatus.value = 'checking'
   updateError.value = null
   try {
@@ -207,6 +210,8 @@ export async function checkForUpdates(): Promise<void> {
     console.error('Service worker update check failed', error)
     updateError.value = 'The update check failed.'
     updateStatus.value = 'error'
+  } finally {
+    checkingForUpdates = false
   }
 }
 
@@ -222,6 +227,10 @@ export async function registerServiceWorker(): Promise<void> {
     registration = next
     watchRegistration(next)
     await refreshState()
+    void checkForUpdates()
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') void checkForUpdates()
+    }, UPDATE_CHECK_INTERVAL_MS)
   } catch (error) {
     console.error('Service worker registration failed', error)
     updateError.value = 'The offline version could not be installed.'
