@@ -209,7 +209,7 @@ export function Actions({ model }: { model: GenerationModel }) {
     <div className="action-row">
       <button type="button" title="Copy a link to this generation" onClick={() => { void copy() }}>{copied ? 'Copied' : 'Copy link'}</button>
       {canShare && <button type="button" title="Share this generation" onClick={() => { void share() }}>Share</button>}
-      <button type="button" aria-label={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} title={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} onClick={() => { void download() }} disabled={downloading}>{downloading ? 'Preparing…' : `Download ${exportJpeg ? 'JPEG' : 'PNG'}`}</button>
+      <button id="download-artwork" type="button" aria-label={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} title={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} onClick={() => { void download() }} disabled={downloading}>{downloading ? 'Preparing…' : `Download ${exportJpeg ? 'JPEG' : 'PNG'}`}</button>
     </div>
     {copied && localOnly && <p className="text-hint">Copied. {localHint}</p>}
     {message && <p className="text-hint" role="status">{message}</p>}

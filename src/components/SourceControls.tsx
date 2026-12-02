@@ -188,7 +188,7 @@ export function SourceControls({ model, images }: { model: GenerationModel; imag
     ...uploaded.map((image) => uploadRef(image.id)),
   ]
 
-  return <section className="panel-section">
+  return <section className="panel-section" id="image-section">
     <h2 className="section-title">Image</h2>
     <ControlField label="Source">
       <select id="image-select" aria-label="Source image" value={generation.image} onChange={(event) => selectImage((event.currentTarget as HTMLSelectElement).value)}>
@@ -231,6 +231,7 @@ export function SourceControls({ model, images }: { model: GenerationModel; imag
     </div>
     <div className="upload-archive-row">
       <button
+        id="export-image-archive"
         type="button"
         onClick={() => { void exportAll() }}
         disabled={archiveBusy !== '' || busy || unavailable || uploaded.length === 0}

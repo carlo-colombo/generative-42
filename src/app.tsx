@@ -12,7 +12,6 @@ import { LayerList } from './components/LayerList'
 import { Presets } from './components/Presets'
 import { SourceControls } from './components/SourceControls'
 import { StageToolbar } from './components/ToolButtons'
-import { UpdatePanel } from './components/UpdatePanel'
 import { FULL_CANVAS_SHAPE, type EffectId } from './types'
 
 import { appUrl } from './paths'
@@ -117,7 +116,6 @@ export function RightPanel({ model, editor }: { model: GenerationModel; editor: 
         <p className="hint-text">Drawing a shape on the stage adds a {newEffectLabel} layer clipped to it. A full-canvas effect is a rect layer covering the whole image area.</p>
       </section>
       <Presets model={model} editor={editor} />
-      <UpdatePanel />
       <section className="panel-section">
         <label className="checkbox-field">
           <input type="checkbox" checked={editor.maskPreview.value} disabled={!editor.showMasks.value} onChange={(event) => { editor.maskPreview.value = event.currentTarget.checked }} />

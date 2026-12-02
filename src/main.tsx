@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { LeftPanel, RightPanel } from './app'
 import { StageEditor } from './components/StageEditor'
 import { MobileTabs } from './components/MobileTabs'
+import { AppBar } from './components/AppBar'
 import { Toast } from './components/Toast'
 import { announcement, createEditorModel } from './editor-state'
 import type { ContentRect } from './frame'
@@ -177,12 +178,17 @@ function StageLoading() {
   )
 }
 
+const appBarRoot = document.createElement('div')
+appBarRoot.className = 'app-bar-root'
+document.body.insertBefore(appBarRoot, app)
+render(<AppBar />, appBarRoot)
+
 const leftPanelRoot = document.createElement('div')
-leftPanelRoot.className = 'panel-root'
+leftPanelRoot.className = 'panel-root panel-root-left'
 document.body.insertBefore(leftPanelRoot, app)
 
 const rightPanelRoot = document.createElement('div')
-rightPanelRoot.className = 'panel-root'
+rightPanelRoot.className = 'panel-root panel-root-right'
 document.body.insertBefore(rightPanelRoot, app.nextSibling)
 
 const stageColumn = document.createElement('div')
