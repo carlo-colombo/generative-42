@@ -26,7 +26,7 @@ const HANDLES: Handle[] = [
 ]
 
 const HANDLE_HIT = 7
-const VERTEX_HIT = 6
+const VERTEX_HIT = 9
 const EDGE_HIT = 8
 const SIMPLIFY_TOLERANCE = 2
 const MIN_DRAW_SIZE = 3
@@ -436,7 +436,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
       context.lineWidth = 1.5 * scale
       for (const point of pathPoints(shape, size)) {
         context.beginPath()
-        context.arc(point.x, point.y, half, 0, Math.PI * 2)
+        context.arc(point.x, point.y, 5.5 * scale, 0, Math.PI * 2)
         context.fill()
         context.stroke()
       }
