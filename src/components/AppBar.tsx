@@ -8,6 +8,13 @@ function runAction(id: string) {
 export function AppBar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggle = useRef<HTMLButtonElement>(null)
+  const menuNav = useRef<HTMLElement>(null)
+  const toggleMenu = () => {
+    if (!menuOpen) {
+      menuNav.current?.querySelectorAll<HTMLDetailsElement>('.app-menu-group').forEach((group) => { group.open = true })
+    }
+    setMenuOpen(!menuOpen)
+  }
 
   return <header className="app-bar">
     <span className="app-bar-title">Generative 42</span>
@@ -18,11 +25,12 @@ export function AppBar() {
       aria-label="Application menu"
       aria-expanded={menuOpen}
       aria-controls="app-menu-nav"
-      onClick={() => setMenuOpen(!menuOpen)}
+      onClick={toggleMenu}
       onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false) }}
     >☰</button>
     <nav
       id="app-menu-nav"
+      ref={menuNav}
       className={menuOpen ? 'app-menu-nav is-open' : 'app-menu-nav'}
       aria-label="Application menu"
       onKeyDown={(event) => {
