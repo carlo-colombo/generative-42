@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { shareLink, type GenerationModel } from '../generation-state'
 import type { Generation } from '../types'
-import { downloadImage, encodePng } from '../surface'
+import { downloadImage, downloadJpeg, encodeJpeg, encodePng } from '../surface'
 import { imageLabel, sourceExif } from '../uploads'
 import { ControlField } from './ControlField'
 
@@ -23,9 +23,9 @@ function fallbackCopy(text: string): boolean {
   return copied
 }
 
-function generationFileName(generation: Generation): string {
+function generationFileName(generation: Generation, extension = 'png'): string {
   const imageName = imageLabel(generation.image).replace(/\.[^.]+$/, '').replace(/[^a-z0-9-_]+/gi, '-') || 'image'
-  return `gen-${generation.seed}-${imageName}.png`
+  return `gen-${generation.seed}-${imageName}.${extension}`
 }
 
 function exportMetadata(generation: Generation): Record<string, string> {
@@ -56,6 +56,7 @@ export function Actions({ model }: { model: GenerationModel }) {
   const [localOnly, setLocalOnly] = useState(false)
   const [message, setMessage] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [exportJpeg, setExportJpeg] = useState(false)
   const [downloadStatus, setDownloadStatus] = useState('')
   const copyTimer = useRef<number | undefined>(undefined)
   const canShare = typeof navigator.share === 'function'
@@ -104,17 +105,25 @@ export function Actions({ model }: { model: GenerationModel }) {
     const canvas = document.querySelector<HTMLCanvasElement>('canvas.base-layer')
     if (canvas && canvas.dataset.hasSource === 'true' && typeof navigator.canShare === 'function') {
       let blob: Blob | null = null
-      try {
-        blob = await encodePng(canvas, await sourceExif(generation.image), exportMetadata(generation))
-      } catch {
+      if (exportJpeg) {
         try {
-          blob = await encodePng(canvas, null, exportMetadata(generation))
+          blob = await encodeJpeg(canvas)
         } catch {
           blob = null
         }
+      } else {
+        try {
+          blob = await encodePng(canvas, await sourceExif(generation.image), exportMetadata(generation))
+        } catch {
+          try {
+            blob = await encodePng(canvas, null, exportMetadata(generation))
+          } catch {
+            blob = null
+          }
+        }
       }
       if (blob) {
-        const file = new File([blob], generationFileName(generation), { type: 'image/png' })
+        const file = new File([blob], generationFileName(generation, exportJpeg ? 'jpg' : 'png'), { type: exportJpeg ? 'image/jpeg' : 'image/png' })
         let fileShare = false
         try {
           fileShare = navigator.canShare({ files: [file] })
@@ -146,20 +155,25 @@ export function Actions({ model }: { model: GenerationModel }) {
     if (!baseCanvas || baseCanvas.dataset.hasSource !== 'true') return
     setDownloading(true)
     setDownloadStatus('')
-    let exif: Uint8Array | null = null
-    let metadataError = false
     try {
-      exif = await sourceExif(generation.image)
+      if (exportJpeg) {
+        await downloadJpeg(baseCanvas, generationFileName(generation, 'jpg'))
+        setDownloadStatus('JPEG downloaded at 95% quality; PNG metadata is not included.')
+      } else {
+        let exif: Uint8Array | null = null
+        let metadataError = false
+        try {
+          exif = await sourceExif(generation.image)
+        } catch {
+          metadataError = true
+        }
+        await downloadImage(baseCanvas, generationFileName(generation), exif, exportMetadata(generation))
+        setDownloadStatus(metadataError
+          ? 'Downloaded without source EXIF; metadata could not be read.'
+          : exif ? 'Downloaded with source EXIF metadata.' : 'Downloaded; the source has no EXIF metadata.')
+      }
     } catch {
-      metadataError = true
-    }
-    try {
-      await downloadImage(baseCanvas, generationFileName(generation), exif, exportMetadata(generation))
-      setDownloadStatus(metadataError
-        ? 'Downloaded without source EXIF; metadata could not be read.'
-        : exif ? 'Downloaded with source EXIF metadata.' : 'Downloaded; the source has no EXIF metadata.')
-    } catch {
-      setDownloadStatus('PNG export failed.')
+      setDownloadStatus(`${exportJpeg ? 'JPEG' : 'PNG'} export failed.`)
     } finally {
       setDownloading(false)
     }
@@ -188,10 +202,14 @@ export function Actions({ model }: { model: GenerationModel }) {
       </label>
       <button type="button" onClick={model.requestPreview} disabled={model.livePreview.value}>Preview</button>
     </div>
+    <label className="checkbox-field">
+      <input type="checkbox" checked={exportJpeg} onChange={(event) => setExportJpeg(event.currentTarget.checked)} />
+      Export as JPEG (95%)
+    </label>
     <div className="action-row">
       <button type="button" title="Copy a link to this generation" onClick={() => { void copy() }}>{copied ? 'Copied' : 'Copy link'}</button>
       {canShare && <button type="button" title="Share this generation" onClick={() => { void share() }}>Share</button>}
-      <button type="button" aria-label="Download PNG" title="Download PNG" onClick={() => { void download() }} disabled={downloading}>{downloading ? 'Preparing…' : 'Download'}</button>
+      <button type="button" aria-label={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} title={`Download ${exportJpeg ? 'JPEG' : 'PNG'}`} onClick={() => { void download() }} disabled={downloading}>{downloading ? 'Preparing…' : `Download ${exportJpeg ? 'JPEG' : 'PNG'}`}</button>
     </div>
     {copied && localOnly && <p className="text-hint">Copied. {localHint}</p>}
     {message && <p className="text-hint" role="status">{message}</p>}

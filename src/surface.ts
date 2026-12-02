@@ -118,12 +118,28 @@ export async function encodePng(canvas: HTMLCanvasElement, exif: Uint8Array | nu
   return addTextMetadataToPng(await addExifToPng(png, exif, canvas.width, canvas.height), metadata)
 }
 
-export async function downloadImage(canvas: HTMLCanvasElement, filename: string, exif: Uint8Array | null = null, metadata: Record<string, string> = {}): Promise<void> {
-  const output = await encodePng(canvas, exif, metadata)
-  const url = URL.createObjectURL(output)
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.download = filename
   link.href = url
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function downloadImage(canvas: HTMLCanvasElement, filename: string, exif: Uint8Array | null = null, metadata: Record<string, string> = {}): Promise<void> {
+  saveBlob(await encodePng(canvas, exif, metadata), filename)
+}
+
+export async function encodeJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error('Could not encode the JPEG'))
+    }, 'image/jpeg', 0.95)
+  })
+}
+
+export async function downloadJpeg(canvas: HTMLCanvasElement, filename: string): Promise<void> {
+  saveBlob(await encodeJpeg(canvas), filename)
 }
