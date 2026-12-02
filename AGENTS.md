@@ -562,8 +562,9 @@ for the UI but never registers a worker, because that origin is not secure.
 
 ## Workflow notes
 
-- Unless asked otherwise, work is trunk-based with continuous deployment: commit
-  and push to `main` once each feature is complete, which deploys the site
-  through `.github/workflows/deploy.yml`. No feature branches, pull requests, or
+- This project uses trunk-based continuous delivery. Automatically commit and
+  push to `main` after each completed feature, bug fix, or chore; each push
+  deploys the site through `.github/workflows/deploy.yml`. Do not wait for a
+  separate request to commit or push. No feature branches, pull requests, or
   release tagging unless requested.
 - `dist/` is a build output; regenerate via `pnpm build`.
