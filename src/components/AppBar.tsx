@@ -39,7 +39,7 @@ export function AppBar() {
         <div className="app-menu-items">
           <div className="app-menu-share-row">
             <button type="button" onClick={() => runAction('share-generation', 'copy-generation-link')}>Share…</button>
-            <label className="app-menu-share-format">as
+            <label className="app-menu-share-format"><span>Share format</span>
               <select aria-label="Share as" value={exportAsJpeg.value ? 'jpg' : 'png'} onChange={(event) => { exportAsJpeg.value = event.currentTarget.value === 'jpg' }}>
                 <option value="png">PNG</option>
                 <option value="jpg">JPG</option>
