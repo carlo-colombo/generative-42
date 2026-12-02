@@ -5,6 +5,7 @@ type ToolDefinition = { id: ShapeTool; label: string; hint: string }
 
 export const SHAPE_TOOLS: ToolDefinition[] = [
   { id: 'select', label: 'Select', hint: 'Drag a shape to move · drag a handle to resize · alt-click a vertex to delete or an edge to insert · arrows nudge' },
+  { id: 'add-vertex', label: 'Add point', hint: 'Select a polygon or lasso layer, then tap an edge to add and drag a point' },
   { id: 'rect', label: 'Rect', hint: 'Drag to draw a rectangle layer' },
   { id: 'ellipse', label: 'Ellipse', hint: 'Drag to draw an ellipse layer · hold shift for a circle' },
   { id: 'polygon', label: 'Polygon', hint: 'Click to add points · Enter or double click closes · Backspace removes the last point · Esc cancels' },
@@ -22,7 +23,7 @@ export function ToolButtons({ editor, disabled = false }: { editor: EditorModel;
         className={entry.id === tool ? 'tool-button active' : 'tool-button'}
         aria-pressed={entry.id === tool}
         title={entry.hint}
-        disabled={disabled && entry.id !== 'select'}
+        disabled={disabled && entry.id !== 'select' && entry.id !== 'add-vertex'}
         onClick={() => { editor.tool.value = entry.id }}
       >
         {entry.label}

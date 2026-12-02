@@ -922,6 +922,25 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     const scale = uiScaleOf(canvas)
 
+    if (tool === 'add-vertex') {
+      if (selected?.shape.kind === 'path') {
+        const points = pathPoints(selected.shape, size)
+        const segment = nearestSegment(points, selected.shape.closed, point)
+        if (segment && segment.distance <= EDGE_HIT * scale) {
+          const index = segment.index + 1
+          updateEffectLayer(model, selected.id, (layer) =>
+            layer.shape.kind === 'path'
+              ? { ...layer, shape: { ...layer.shape, points: [...layer.shape.points.slice(0, index), toPt(segment.point, size), ...layer.shape.points.slice(index)] } }
+              : layer,
+          )
+          dragRef.current = { kind: 'vertex', id: selected.id, index }
+          canvas.setPointerCapture(event.pointerId)
+        }
+      }
+      scheduleDraw()
+      return
+    }
+
     if (tool === 'select') {
       canvas.setPointerCapture(event.pointerId)
       startSelectDrag(point, size, event.altKey, scale)

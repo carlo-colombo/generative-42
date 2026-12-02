@@ -9,7 +9,7 @@ import type { AreaShape, EffectId, EffectLayer, EffectParams, Generation, Layer,
 // re-exported here for the editor call sites.
 export { clamp01, clampShape } from './areas'
 
-export type ShapeTool = 'select' | 'rect' | 'ellipse' | 'polygon' | 'lasso' | 'curve'
+export type ShapeTool = 'select' | 'add-vertex' | 'rect' | 'ellipse' | 'polygon' | 'lasso' | 'curve'
 export type MobileTab = 'image' | 'layers'
 
 export const announcement = signal('')
