@@ -490,6 +490,59 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     context.restore()
   }
 
+  function drawVertexMagnifier(context: CanvasRenderingContext2D, source: HTMLCanvasElement, point: Px, scale: number) {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const radius = 48 * scale
+    const diameter = radius * 2
+    const zoom = 3
+    const sampleSize = diameter / zoom
+    const right = point.x + radius * 1.4
+    const left = point.x - radius * 1.4
+    const below = point.y + radius * 1.4
+    const above = point.y - radius * 1.4
+    const centerX = Math.min(Math.max(radius, right + radius <= canvas.width ? right : left), Math.max(radius, canvas.width - radius))
+    const centerY = Math.min(Math.max(radius, above - radius >= 0 ? above : below), Math.max(radius, canvas.height - radius))
+
+    context.save()
+    context.beginPath()
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2)
+    context.clip()
+    context.fillStyle = '#111111'
+    context.fill()
+    context.drawImage(
+      source,
+      point.x - sampleSize / 2,
+      point.y - sampleSize / 2,
+      sampleSize,
+      sampleSize,
+      centerX - radius,
+      centerY - radius,
+      diameter,
+      diameter,
+    )
+    context.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+    context.lineWidth = 3 * scale
+    context.beginPath()
+    context.moveTo(centerX - 10 * scale, centerY)
+    context.lineTo(centerX + 10 * scale, centerY)
+    context.moveTo(centerX, centerY - 10 * scale)
+    context.lineTo(centerX, centerY + 10 * scale)
+    context.stroke()
+    context.strokeStyle = '#ffffff'
+    context.lineWidth = 1.5 * scale
+    context.stroke()
+    context.beginPath()
+    context.arc(centerX, centerY, 4 * scale, 0, Math.PI * 2)
+    context.stroke()
+    context.restore()
+    context.beginPath()
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2)
+    context.strokeStyle = '#ffffff'
+    context.lineWidth = 2 * scale
+    context.stroke()
+  }
+
   function drawMaskPreview(context: CanvasRenderingContext2D, size: Size) {
     if (!wasm) return
     const renderable = layers.filter((layer) => layer.visible && (!draft.soloLayerId || draft.soloLayerId === layer.id))
@@ -565,6 +618,14 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     for (const layer of layers) drawLayer(context, layer, size, layer.id === selectedId, scale)
     drawPending(context, size, scale)
     context.setTransform(1, 0, 0, 1, 0, 0)
+    const drag = dragRef.current
+    if (drag.kind === 'vertex') {
+      const layer = layers.find((item) => item.id === drag.id)
+      if (layer?.shape.kind === 'path') {
+        const point = pathPoints(layer.shape, size)[drag.index]
+        if (point) drawVertexMagnifier(context, baseCanvas, { x: area.x + point.x, y: area.y + point.y }, scale)
+      }
+    }
   }
 
   useEffect(() => {
