@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { UpdatePanel } from './UpdatePanel'
 
 function runAction(id: string) {
@@ -9,12 +9,11 @@ export function AppBar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const menuNav = useRef<HTMLElement>(null)
-  const toggleMenu = () => {
-    if (!menuOpen) {
-      menuNav.current?.querySelectorAll<HTMLDetailsElement>('.app-menu-group').forEach((group) => { group.open = true })
-    }
-    setMenuOpen(!menuOpen)
-  }
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return
+    menuNav.current?.querySelectorAll<HTMLDetailsElement>('.app-menu-group').forEach((group) => { group.open = true })
+  }, [menuOpen])
 
   return <header className="app-bar">
     <span className="app-bar-title">Generative 42</span>
@@ -25,7 +24,7 @@ export function AppBar() {
       aria-label="Application menu"
       aria-expanded={menuOpen}
       aria-controls="app-menu-nav"
-      onClick={toggleMenu}
+      onClick={() => setMenuOpen(!menuOpen)}
       onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false) }}
     >☰</button>
     <nav
