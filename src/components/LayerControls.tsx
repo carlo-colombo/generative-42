@@ -12,6 +12,13 @@ import {
 } from '../editor-state'
 import type { GenerationModel } from '../generation-state'
 import { clampCutLimit, CUT_LIMIT_DEFAULT, CUT_LIMIT_MAX, CUT_LIMIT_MIN, cutTextAtWords } from '../text-cut'
+import {
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  FONT_SIZE_SLIDER_STEPS,
+  fontSizeAtSliderPosition,
+  fontSizeSliderPosition,
+} from '../font-size-scale'
 import type { EffectId, EffectLayer, EffectParams, TextLayer } from '../types'
 import { ControlField } from './ControlField'
 import { HelpPopover } from './HelpPopover'
@@ -21,7 +28,7 @@ function clamp(value: number, min: number, max: number) {
   return value < min ? min : value > max ? max : value
 }
 
-function SliderField({ label, value, min, max, step, unit, disabled, onChange }: {
+function SliderField({ label, value, min, max, step, unit, disabled, fontSizeLogarithmic, onChange }: {
   label: string
   value: number
   min: number
@@ -29,6 +36,7 @@ function SliderField({ label, value, min, max, step, unit, disabled, onChange }:
   step: number
   unit?: string
   disabled?: boolean
+  fontSizeLogarithmic?: boolean
   onChange: (value: number) => void
 }) {
   const apply = (raw: number) => {
@@ -37,7 +45,19 @@ function SliderField({ label, value, min, max, step, unit, disabled, onChange }:
   }
   return <ControlField label={label} value={`${value}${unit ?? ''}`}>
     <div className="slider-row">
-      <input aria-label={label} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onInput={(event) => apply(Number(event.currentTarget.value))} />
+      <input
+        aria-label={label}
+        type="range"
+        min={fontSizeLogarithmic ? 0 : min}
+        max={fontSizeLogarithmic ? FONT_SIZE_SLIDER_STEPS : max}
+        step={fontSizeLogarithmic ? 1 : step}
+        value={fontSizeLogarithmic ? fontSizeSliderPosition(value) : value}
+        aria-valuetext={fontSizeLogarithmic ? String(value) : undefined}
+        disabled={disabled}
+        onInput={(event) => apply(fontSizeLogarithmic
+          ? fontSizeAtSliderPosition(Number(event.currentTarget.value))
+          : Number(event.currentTarget.value))}
+      />
       <input aria-label={label} className="slider-input" type="number" min={min} max={max} step={step} value={value} disabled={disabled} onInput={(event) => apply(Number(event.currentTarget.value))} />
     </div>
   </ControlField>
@@ -273,7 +293,7 @@ function TextInspector({ model, layer }: { model: GenerationModel; layer: TextLa
         {FONTS.map((font) => <option value={font.path}>{font.label}</option>)}
       </select>
     </ControlField>
-    <SliderField label="Size" value={layer.size} min={10} max={3000} step={5} onChange={(size) => field('size')(String(size))} />
+    <SliderField label="Size" value={layer.size} min={FONT_SIZE_MIN} max={FONT_SIZE_MAX} step={1} fontSizeLogarithmic onChange={(size) => field('size')(String(size))} />
     <div className="field-grid">
       <ControlField label="Opacity" value={`${layer.opacity}%`}>
         <input aria-label="Opacity" type="range" min="0" max="100" value={layer.opacity} onInput={(event) => field('opacity')(event.currentTarget.value)} />
