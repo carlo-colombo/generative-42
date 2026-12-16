@@ -28,6 +28,9 @@ const HANDLES: Handle[] = [
 const HANDLE_HIT = 7
 const VERTEX_HIT = 9
 const EDGE_HIT = 8
+const TOUCH_HANDLE_HIT = 24
+const TOUCH_VERTEX_HIT = 24
+const TOUCH_EDGE_HIT = 22
 const SIMPLIFY_TOLERANCE = 2
 const MIN_DRAW_SIZE = 3
 const MIN_SHAPE_SIZE = 4
@@ -49,6 +52,16 @@ type EllipseFrame = { cx: number; cy: number; rx: number; ry: number; angle: num
 function uiScaleOf(canvas: HTMLCanvasElement): number {
   const bounds = canvas.getBoundingClientRect()
   return bounds.width > 0 ? canvas.width / bounds.width : 1
+}
+
+function usesTouchPointer(event: PointerEvent): boolean {
+  return event.pointerType === 'touch' || window.matchMedia('(pointer: coarse)').matches
+}
+
+function hitRadii(touch: boolean, scale: number) {
+  return touch
+    ? { handle: TOUCH_HANDLE_HIT * scale, vertex: TOUCH_VERTEX_HIT * scale, edge: TOUCH_EDGE_HIT * scale }
+    : { handle: HANDLE_HIT * scale, vertex: VERTEX_HIT * scale, edge: EDGE_HIT * scale }
 }
 
 function toPx(point: Pt, size: Size): Px {
@@ -259,6 +272,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
   const maskCacheRef = useRef<{ key: string; image: ImageData } | null>(null)
   const layerMaskCacheRef = useRef<MaskCache>(new Map())
   const frameRef = useRef(0)
+  const touchRef = useRef(window.matchMedia('(pointer: coarse)').matches)
   const selectedRef = useRef<EffectLayer | undefined>(undefined)
   const [polygonCount, setPolygonCount] = useState(0)
   const [pendingCurve, setPendingCurve] = useState<Px[] | null>(null)
@@ -302,7 +316,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     return area.width > 0 && area.height > 0 ? { width: area.width, height: area.height } : null
   }
 
-  function drawLayer(context: CanvasRenderingContext2D, layer: EffectLayer, size: Size, isSelected: boolean, scale: number) {
+  function drawLayer(context: CanvasRenderingContext2D, layer: EffectLayer, size: Size, isSelected: boolean, scale: number, touch: boolean) {
     const soloedOut = Boolean(draft.soloLayerId) && draft.soloLayerId !== layer.id
     context.save()
     context.globalAlpha = layer.visible && !soloedOut ? 1 : 0.3
@@ -335,7 +349,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     if (layer.effect === 'pixel-sort' || layer.effect === 'pixel-sort-v2') drawChevrons(context, layer, size, scale)
     drawLabel(context, layer, size, isSelected, scale)
-    if (isSelected) drawHandles(context, layer.shape, size, scale)
+    if (isSelected) drawHandles(context, layer.shape, size, scale, touch)
     context.restore()
   }
 
@@ -418,8 +432,8 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     context.restore()
   }
 
-  function drawHandles(context: CanvasRenderingContext2D, shape: AreaShape, size: Size, scale: number) {
-    const half = 3.5 * scale
+  function drawHandles(context: CanvasRenderingContext2D, shape: AreaShape, size: Size, scale: number, touch: boolean) {
+    const half = (touch ? 8 : 3.5) * scale
     context.save()
     context.fillStyle = '#ffffff'
     context.strokeStyle = 'rgba(0, 0, 0, 0.75)'
@@ -436,7 +450,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
       context.lineWidth = 1.5 * scale
       for (const point of pathPoints(shape, size)) {
         context.beginPath()
-        context.arc(point.x, point.y, 5.5 * scale, 0, Math.PI * 2)
+        context.arc(point.x, point.y, (touch ? 10 : 5.5) * scale, 0, Math.PI * 2)
         context.fill()
         context.stroke()
       }
@@ -616,7 +630,8 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     // While a gesture is in flight the outlines follow it live and the weight map
     // is rebuilt once, when the pointer is released.
     context.setTransform(1, 0, 0, 1, area.x, area.y)
-    for (const layer of layers) drawLayer(context, layer, size, layer.id === selectedId, scale)
+    const touch = touchRef.current
+    for (const layer of layers) drawLayer(context, layer, size, layer.id === selectedId, scale, touch)
     drawPending(context, size, scale)
     context.setTransform(1, 0, 0, 1, 0, 0)
     const drag = dragRef.current
@@ -891,12 +906,13 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     return { kind: 'ellipse', cx: centerX, cy: centerY, rx: width / 2, ry: height / 2, rotation: start.rotation }
   }
 
-  function startSelectDrag(point: Px, size: Size, alt: boolean, scale: number) {
+  function startSelectDrag(point: Px, size: Size, alt: boolean, scale: number, touch: boolean) {
+    const hits = hitRadii(touch, scale)
     if (selected) {
       if (selected.shape.kind === 'path') {
         const points = pathPoints(selected.shape, size)
         for (let index = 0; index < points.length; index++) {
-          if (Math.hypot(point.x - points[index].x, point.y - points[index].y) > VERTEX_HIT * scale) continue
+          if (Math.hypot(point.x - points[index].x, point.y - points[index].y) > hits.vertex) continue
           if (alt) {
             if (points.length > (selected.shape.closed ? 3 : 2)) {
               updateEffectLayer(model, selected.id, (layer) =>
@@ -912,7 +928,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
         }
         if (alt) {
           const segment = nearestSegment(points, selected.shape.closed, point)
-          if (segment && segment.distance <= EDGE_HIT * scale && selected.shape.points.length > 1) {
+          if (segment && segment.distance <= hits.edge && selected.shape.points.length > 1) {
             const inserted = toPt(segment.point, size)
             updateEffectLayer(model, selected.id, (layer) =>
               layer.shape.kind === 'path'
@@ -931,7 +947,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
       }
 
       const handle = handlePoints(selected.shape, size).find(
-        (candidate) => Math.hypot(point.x - candidate.point.x, point.y - candidate.point.y) <= HANDLE_HIT * scale,
+        (candidate) => Math.hypot(point.x - candidate.point.x, point.y - candidate.point.y) <= hits.handle,
       )
       if (handle) {
         dragRef.current = { kind: 'resize', id: selected.id, handle, shape: selected.shape }
@@ -939,7 +955,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
       }
     }
 
-    const hit = [...layers].reverse().find((layer) => hitShape(layer.shape, point, size, EDGE_HIT * scale))
+    const hit = [...layers].reverse().find((layer) => hitShape(layer.shape, point, size, hits.edge))
     if (!hit) {
       editor.selectedLayerId.value = null
       return
@@ -964,12 +980,15 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     const point = { x: raw.x - area.x, y: raw.y - area.y }
 
     const scale = uiScaleOf(canvas)
+    const touch = usesTouchPointer(event)
+    touchRef.current = touch
+    const hits = hitRadii(touch, scale)
 
     if (tool === 'add-vertex') {
       if (selected?.shape.kind === 'path') {
         const points = pathPoints(selected.shape, size)
         const segment = nearestSegment(points, selected.shape.closed, point)
-        if (segment && segment.distance <= EDGE_HIT * scale) {
+        if (segment && segment.distance <= hits.edge) {
           const index = segment.index + 1
           updateEffectLayer(model, selected.id, (layer) =>
             layer.shape.kind === 'path'
@@ -986,7 +1005,7 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
 
     if (tool === 'select') {
       canvas.setPointerCapture(event.pointerId)
-      startSelectDrag(point, size, event.altKey, scale)
+      startSelectDrag(point, size, event.altKey, scale, touch)
       scheduleDraw()
       return
     }
@@ -1021,21 +1040,22 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     if (canvas) canvas.style.cursor = value
   }
 
-  function hoverCursor(point: Px, size: Size, scale: number): string {
+  function hoverCursor(point: Px, size: Size, scale: number, touch: boolean): string {
     if (maskPreview) return 'default'
     if (tool !== 'select') return 'crosshair'
+    const hits = hitRadii(touch, scale)
     if (selected) {
       if (selected.shape.kind === 'path') {
         for (const vertex of pathPoints(selected.shape, size)) {
-          if (Math.hypot(point.x - vertex.x, point.y - vertex.y) <= VERTEX_HIT * scale) return 'grab'
+          if (Math.hypot(point.x - vertex.x, point.y - vertex.y) <= hits.vertex) return 'grab'
         }
       }
       const handle = handlePoints(selected.shape, size).find(
-        (candidate) => Math.hypot(point.x - candidate.point.x, point.y - candidate.point.y) <= HANDLE_HIT * scale,
+        (candidate) => Math.hypot(point.x - candidate.point.x, point.y - candidate.point.y) <= hits.handle,
       )
       if (handle) return resizeCursor(selected.shape, handle, size)
     }
-    const hit = [...layers].reverse().find((layer) => hitShape(layer.shape, point, size, EDGE_HIT * scale))
+    const hit = [...layers].reverse().find((layer) => hitShape(layer.shape, point, size, hits.edge))
     return hit ? 'move' : 'default'
   }
 
@@ -1044,10 +1064,15 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
     const size = canvasSize()
     const canvas = canvasRef.current
     if (!point || !size || !canvas) return
+    const touch = usesTouchPointer(event)
+    if (touch !== touchRef.current) {
+      touchRef.current = touch
+      scheduleDraw()
+    }
     const drag = dragRef.current
 
     if (drag.kind === 'none') {
-      setCursor(hoverCursor(point, size, uiScaleOf(canvas)))
+      setCursor(hoverCursor(point, size, uiScaleOf(canvas), touch))
       if (tool === 'polygon' && polygonRef.current.length > 0) {
         hoverRef.current = point
         scheduleDraw()
@@ -1217,17 +1242,6 @@ export function StageEditor({ model, editor, baseCanvas, wasm }: { model: Genera
         }}
       />
       <p id="stage-editor-help" className="sr-only">Drawing on the stage uses a pointer. Select a layer in the Layers panel to nudge it with the arrow keys; its menu moves and deletes it.</p>
-      {baseCanvas?.dataset.hasSource === 'true' && (
-        <button
-          type="button"
-          className={showMasks ? 'stage-toggle active' : 'stage-toggle'}
-          aria-pressed={showMasks}
-          title={showMasks ? 'Hide the layer outlines and stop editing the stage' : 'Show the layer outlines and edit on the stage'}
-          onClick={() => { editor.showMasks.value = !editor.showMasks.value }}
-        >
-          {showMasks ? 'Outlines on' : 'Outlines off'}
-        </button>
-      )}
       {(polygonCount > 0 || pendingCurve) && (
         <div className="editor-prompt">
           {pendingCurve ? (

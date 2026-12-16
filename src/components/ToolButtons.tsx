@@ -34,6 +34,45 @@ export function ToolButtons({ editor, disabled = false }: { editor: EditorModel;
   </div>
 }
 
+export function StageControls({
+  editor,
+  hasSource,
+  fullscreen,
+  fullscreenAvailable,
+  onToggleFullscreen,
+}: {
+  editor: EditorModel
+  hasSource: boolean
+  fullscreen: boolean
+  fullscreenAvailable: boolean
+  onToggleFullscreen: () => void
+}) {
+  if (!hasSource) return null
+  const showMasks = editor.showMasks.value
+  return <div className="stage-controls" role="toolbar" aria-label="Stage view">
+    <button
+      type="button"
+      className={showMasks ? 'stage-toggle active' : 'stage-toggle'}
+      aria-pressed={showMasks}
+      title={showMasks ? 'Hide the layer outlines and stop editing the stage' : 'Show the layer outlines and edit on the stage'}
+      onClick={() => { editor.showMasks.value = !editor.showMasks.value }}
+    >
+      {showMasks ? 'Outlines on' : 'Outlines off'}
+    </button>
+    {fullscreenAvailable && (
+      <button
+        type="button"
+        className={fullscreen ? 'stage-toggle active' : 'stage-toggle'}
+        aria-pressed={fullscreen}
+        title={fullscreen ? 'Exit fullscreen and return to the editor' : 'Show the image fullscreen'}
+        onClick={onToggleFullscreen}
+      >
+        {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+      </button>
+    )}
+  </div>
+}
+
 export function StageToolbar({ editor, model }: { editor: EditorModel; model: GenerationModel }) {
   const active = SHAPE_TOOLS.find((entry) => entry.id === editor.tool.value)
   const atCapacity = model.draft.value.layers.length >= MAX_LAYERS

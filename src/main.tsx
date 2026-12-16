@@ -3,6 +3,7 @@ import { effect, signal } from '@preact/signals'
 import { useEffect, useState } from 'preact/hooks'
 import { LeftPanel, RightPanel } from './app'
 import { StageEditor } from './components/StageEditor'
+import { StageControls } from './components/ToolButtons'
 import { MobileTabs } from './components/MobileTabs'
 import { AppBar } from './components/AppBar'
 import { Toast } from './components/Toast'
@@ -65,6 +66,7 @@ let imageInFlight: { ref: string; promise: Promise<boolean> } | null = null
 
 type LoadingStatus = StageStatus | 'loading'
 const stageStatus = signal<LoadingStatus>('loading')
+const fullscreenActive = signal(false)
 const stageNotice = signal('')
 let uploadBusy = false
 
@@ -195,9 +197,21 @@ const stageColumn = document.createElement('div')
 stageColumn.className = 'stage-column'
 app.appendChild(stageColumn)
 
+const stageView = document.createElement('div')
+stageView.className = 'stage-view'
+stageColumn.appendChild(stageView)
+
+const stageControlsRoot = document.createElement('div')
+stageControlsRoot.className = 'stage-controls-root'
+stageView.appendChild(stageControlsRoot)
+
+const fullscreenSupported = typeof stageView.requestFullscreen === 'function'
+  && typeof document.exitFullscreen === 'function'
+  && document.fullscreenEnabled !== false
+
 const stage = document.createElement('div')
 stage.className = 'stage'
-stageColumn.appendChild(stage)
+stageView.appendChild(stage)
 
 const editorRoot = document.createElement('div')
 editorRoot.className = 'stage-editor-root'
@@ -222,14 +236,18 @@ const mobileQuery = window.matchMedia('(max-width: 940px)')
 
 let aspectRatio = 1
 function fitStage() {
-  const style = getComputedStyle(app)
-  const bounds = app.getBoundingClientRect()
-  const availableWidth = Math.max(0, bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
-  const tabsHeight = tabsRoot.offsetHeight
-  const tabsGap = tabsHeight > 0 ? 8 : 0
+  const fullscreen = document.fullscreenElement === stageView
+  const container = fullscreen ? stageView : app
+  const style = getComputedStyle(container)
+  const availableWidth = Math.max(0, container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+  const toolbarHeight = stageControlsRoot.offsetHeight
+  const viewGap = parseFloat(getComputedStyle(stageView).rowGap) || 0
+  const toolbarSpace = toolbarHeight > 0 ? toolbarHeight + viewGap : 0
+  const tabsHeight = fullscreen ? 0 : tabsRoot.offsetHeight
+  const tabsGap = tabsHeight > 0 ? (parseFloat(getComputedStyle(stageColumn).rowGap) || 0) : 0
   const availableHeight = Math.max(
     0,
-    bounds.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - tabsHeight - tabsGap,
+    container.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - tabsHeight - tabsGap - toolbarSpace,
   )
   const width = Math.min(availableWidth, availableHeight * aspectRatio)
   stage.style.width = `${Math.floor(width)}px`
@@ -239,7 +257,23 @@ function fitStage() {
 const stageObserver = new ResizeObserver(fitStage)
 stageObserver.observe(app)
 stageObserver.observe(tabsRoot)
+stageObserver.observe(stageView)
+stageObserver.observe(stageControlsRoot)
 fitStage()
+
+function toggleFullscreen() {
+  if (!fullscreenSupported) return
+  const action = document.fullscreenElement === stageView
+    ? document.exitFullscreen()
+    : stageView.requestFullscreen()
+  void action.catch(() => {})
+}
+
+function handleFullscreenChange() {
+  fullscreenActive.value = document.fullscreenElement === stageView
+  fitStage()
+}
+document.addEventListener('fullscreenchange', handleFullscreenChange)
 
 // Below the three-column breakpoint the stage docks to the top of the page so it
 // stays visible while the panels scroll. The docked height is smaller, and the
@@ -428,9 +462,22 @@ function renderEditor() {
   render(<StageEditor model={model} editor={editor} baseCanvas={baseCanvas} wasm={wasmKernels} />, editorRoot)
 }
 
+function StageControlsRoot() {
+  // Image status changes can flip whether the stage has a source.
+  const status = stageStatus.value
+  return <StageControls
+    editor={editor}
+    hasSource={status !== 'no-image' && baseCanvas?.dataset.hasSource === 'true'}
+    fullscreen={fullscreenActive.value}
+    fullscreenAvailable={fullscreenSupported}
+    onToggleFullscreen={toggleFullscreen}
+  />
+}
+
 render(<LeftPanel model={model} />, leftPanelRoot)
 render(<RightPanel model={model} editor={editor} />, rightPanelRoot)
 renderEditor()
+render(<StageControlsRoot />, stageControlsRoot)
 
 const dropOverlay = document.createElement('div')
 dropOverlay.className = 'drop-overlay'
@@ -522,6 +569,7 @@ if (import.meta.hot) {
     dropOverlay.remove()
     document.body.classList.remove('is-dragging')
     mobileQuery.removeEventListener('change', updateStageDock)
+    document.removeEventListener('fullscreenchange', handleFullscreenChange)
     stageObserver.disconnect()
     seedCanvas?.remove()
   })
