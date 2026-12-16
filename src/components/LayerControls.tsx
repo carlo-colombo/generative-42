@@ -273,10 +273,8 @@ function TextInspector({ model, layer }: { model: GenerationModel; layer: TextLa
         {FONTS.map((font) => <option value={font.path}>{font.label}</option>)}
       </select>
     </ControlField>
+    <SliderField label="Size" value={layer.size} min={10} max={3000} step={5} onChange={(size) => field('size')(String(size))} />
     <div className="field-grid">
-      <ControlField label="Size">
-        <input aria-label="Size" type="number" min="10" max="3000" step="5" value={layer.size} onInput={(event) => field('size')(event.currentTarget.value)} />
-      </ControlField>
       <ControlField label="Opacity" value={`${layer.opacity}%`}>
         <input aria-label="Opacity" type="range" min="0" max="100" value={layer.opacity} onInput={(event) => field('opacity')(event.currentTarget.value)} />
       </ControlField>
